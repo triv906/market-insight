@@ -1,0 +1,9 @@
+yfinance
+pandas
+certifi
+groq
+pydantic
+python-dotenv
+langgraph
+fastapi
+uvicorn[standard]

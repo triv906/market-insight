@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Market Insight — Agentic NSE Analyst</title>
+  <style>
+    :root { --bg:#0f172a; --card:#1e293b; --text:#f1f5f9; --muted:#94a3b8; --accent:#38bdf8; --ok:#22c55e; --warn:#f59e0b; --bad:#ef4444; }
+    * { box-sizing:border-box; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+    body { margin:0; padding:24px; background:var(--bg); color:var(--text); }
+    .wrap { max-width:960px; margin:0 auto; }
+    h1 { margin:0 0 6px; font-size:26px; }
+    .sub { color:var(--muted); margin:0 0 20px; font-size:14px; }
+    .row { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:18px; }
+    input { flex:1; min-width:220px; padding:12px 14px; border-radius:10px; border:1px solid #334155; background:var(--card); color:var(--text); font-size:15px; }
+    button { padding:12px 18px; border:none; border-radius:10px; background:var(--accent); color:#0f172a; font-weight:600; cursor:pointer; }
+    button.sec { background:#334155; color:var(--text); }
+    .card { background:var(--card); border-radius:14px; padding:18px; margin-bottom:16px; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:12px; margin-bottom:14px; }
+    .kpi { background:#0f172a; border-radius:10px; padding:12px; }
+    .kpi span { display:block; color:var(--muted); font-size:12px; }
+    .kpi strong { font-size:18px; }
+    .badge { display:inline-block; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:600; text-transform:uppercase; }
+    .bullish { background:rgba(34,197,94,.2); color:var(--ok); }
+    .neutral { background:rgba(245,158,11,.2); color:var(--warn); }
+    .bearish { background:rgba(239,68,68,.2); color:var(--bad); }
+    .cols { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px; }
+    ul { margin:8px 0 0; padding-left:18px; line-height:1.5; }
+    a { color:var(--accent); text-decoration:none; }
+    .muted { color:var(--muted); font-size:13px; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Market Insight</h1>
+  <p class="sub">Agentic Financial Analyst for NSE/BSE stocks · Educational use only, not financial advice.</p>
+
+  <div class="row">
+    <input id="ticker" value="TCS.NS" placeholder="Single ticker (TCS.NS) or comma-separated for Portfolio (TCS.NS,INFY.NS,RELIANCE.NS)" />
+    <button onclick="runSingle()">Analyze Stock</button>
+    <button class="sec" onclick="runPortfolio()">Portfolio Stress Test</button>
+  </div>
+
+  <div id="status" class="muted"></div>
+  <div id="output"></div>
+</div>
+<script>
+const el = id => document.getElementById(id);
+
+function renderCard(d) {
+  const t = d.technicals, m = d.memo;
+  const sources = (d.news || []).map(n => `<li><a href="${n.link}" target="_blank">${n.title}</a> <span class="muted">(${n.source})</span></li>`).join('') || '<li class="muted">No news available; analysis based on technical indicators.</li>';
+  return `
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <h2 style="margin:0;">${d.ticker} <span class="badge ${m.sentiment}">${m.sentiment}</span></h2>
+        <span class="muted">${d.cached ? 'CACHE HIT' : 'LIVE'} · ${d.latency_ms} ms · Risk ${m.risk_score}/10</span>
+      </div>
+      <p>${m.summary}</p>
+      <div class="grid">
+        <div class="kpi"><span>Close</span><strong>₹${t.close}</strong></div>
+        <div class="kpi"><span>EMA 20</span><strong>₹${t.ema_20}</strong></div>
+        <div class="kpi"><span>RSI 14</span><strong>${t.rsi_14}</strong></div>
+        <div class="kpi"><span>MACD Hist</span><strong>${t.macd_hist}</strong></div>
+        <div class="kpi"><span>Trend</span><strong>${t.trend}</strong></div>
+      </div>
+      <div class="cols">
+        <div><strong>Bull Case</strong><ul>${m.bull_case.map(x => `<li>${x}</li>`).join('')}</ul></div>
+        <div><strong>Bear Case</strong><ul>${m.bear_case.map(x => `<li>${x}</li>`).join('')}</ul></div>
+      </div>
+      <div style="margin-top:12px;"><strong>Sources</strong><ul>${sources}</ul></div>
+      <div class="muted" style="margin-top:10px;">Agent trace: ${(d.trace || []).join(' → ')}</div>
+    </div>`;
+}
+
+async function runSingle() {
+  const val = el('ticker').value.split(',')[0].trim();
+  el('status').textContent = `Running LangGraph pipeline for ${val}...`;
+  el('output').innerHTML = '';
+  const res = await fetch(`/analyze/${encodeURIComponent(val)}`);
+  const data = await res.json();
+  if (!res.ok) { el('status').textContent = `Error: ${data.detail}`; return; }
+  el('status').textContent = '';
+  el('output').innerHTML = renderCard(data);
+}
+
+async function runPortfolio() {
+  const val = el('ticker').value.trim();
+  el('status').textContent = `Running portfolio stress test for ${val}...`;
+  el('output').innerHTML = '';
+  const res = await fetch(`/portfolio?tickers=${encodeURIComponent(val)}`);
+  const data = await res.json();
+  if (!res.ok) { el('status').textContent = `Error: ${JSON.stringify(data.detail)}`; return; }
+  el('status').textContent = '';
+  const summary = `
+    <div class="card">
+      <h2 style="margin:0 0 10px;">Portfolio Summary</h2>
+      <div class="grid">
+        <div class="kpi"><span>Stocks</span><strong>${data.tickers_analyzed.length}</strong></div>
+        <div class="kpi"><span>Avg Risk</span><strong>${data.average_risk_score}/10</strong></div>
+        <div class="kpi"><span>Highest Risk</span><strong>${data.highest_risk_stock.ticker} (${data.highest_risk_stock.risk_score})</strong></div>
+        <div class="kpi"><span>Mood Split</span><strong>B:${data.sentiment_breakdown.bullish} N:${data.sentiment_breakdown.neutral} Be:${data.sentiment_breakdown.bearish}</strong></div>
+      </div>
+    </div>`;
+  el('output').innerHTML = summary + data.items.map(renderCard).join('');
+}
+</script>
+</body>
+</html>
